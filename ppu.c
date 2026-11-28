@@ -308,6 +308,7 @@ pixel_info get_bg_win_pixel_info(LCD_control* lcdc_flags, size_t i, int* has_win
 
 pixel_info get_object_pixel_info(size_t i, u8 object_size)
 {
+	int cgb_mode = get_flag(read8_absolute(SYS), 2) == 0;
 	pixel_info ret;
 	ret.tile_type = tile_object;
 	ret.color_code = palette_code_0;
@@ -341,13 +342,15 @@ pixel_info get_object_pixel_info(size_t i, u8 object_size)
 			tile t = tiles[tile_index];
 			
 			pixel_index palette_index = get_pixel_code(t, x_pixel, y_pixel);
-			if (palette_index == pixel_index_0 || selected_x_pos <= ppu.scanline_objects[j].x_pos)
+			if (palette_index == pixel_index_0 || (!cgb_mode && selected_x_pos <= ppu.scanline_objects[j].x_pos))
 				continue;
 			selected_x_pos = ppu.scanline_objects[j].x_pos;
 			ret.palette_index = get_pixel_code(t, x_pixel, y_pixel);
 			u8 palette_bit = get_flag(ret.tile_attributes, 4);
 			u16 palette_address = palette_bit ? OBP1 : OBP0;
 			ret.color_code = get_palette_code(ret.palette_index, palette_address);
+			if (cgb_mode)
+				break;
 		}
 	}
 	return ret;
@@ -355,6 +358,7 @@ pixel_info get_object_pixel_info(size_t i, u8 object_size)
 
 void draw_scanline()
 {
+	int cgb_mode = get_flag(read8_absolute(SYS), 2) == 0;
 	LCD_control lcdc_flags;
 	lcdc_flags.bg_window_enable = get_flag(*ppu.lcdc, LCDC_0);	// 0 hides both background and window
 	lcdc_flags.object_enable = get_flag(*ppu.lcdc, LCDC_1);		// 0 hides objects
@@ -382,11 +386,11 @@ void draw_scanline()
 			else // draw object
 				winner = object_pixel_info;
 		}
-		else if (lcdc_flags.bg_window_enable) // just draw background if it's enabled
+		else if (lcdc_flags.bg_window_enable || cgb_mode) // just draw background if it's enabled, or draw it always if in cgb mode
 			winner = bg_win_pixel_info;
 
 		int palette_number;
-		if (get_flag(read8_absolute(SYS), 2) == 0) // CGB mode
+		if (cgb_mode)
 			palette_number = winner.tile_attributes & 0b111;
 		else
 		{
@@ -396,10 +400,20 @@ void draw_scanline()
 				palette_number = 0;
 		}
 		u16 rgb555;
-		if (winner.tile_type == tile_object)
-			rgb555 = *(u16*)(memory.palettes_objects + palette_number * 8 + winner.palette_index * 2);
+		if (cgb_mode)
+		{
+			if (winner.tile_type == tile_object)
+				rgb555 = *(u16*)(memory.palettes_objects + palette_number * 8 + winner.palette_index * 2);
+			else
+				rgb555 = *(u16*)(memory.palettes_background + palette_number * 8 + winner.palette_index * 2);
+		}
 		else
-			rgb555 = *(u16*)(memory.palettes_background + palette_number * 8 + winner.palette_index * 2);
+		{
+			if (winner.tile_type == tile_object)
+				rgb555 = *(u16*)(memory.palettes_objects + palette_number * 8 + winner.color_code * 2);
+			else
+				rgb555 = *(u16*)(memory.palettes_background + palette_number * 8 + winner.color_code * 2);
+		}
 
 		ppu.pixel_buffer_private[*ppu.ly * 160 + i] = rgb555_to_rgb888(rgb555);
 		x_pos++;
