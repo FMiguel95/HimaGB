@@ -94,7 +94,7 @@ void ppu_tick()
 			ppu.pixel_buffer_private = ppu.pixel_buffer_public;
 			ppu.pixel_buffer_public = temp;
 
-			// memset(ppu.pixel_buffer_private, 0, 23040 * sizeof(int)); // screen tearing testing...
+			memset(ppu.pixel_buffer_private, 0, 23040 * sizeof(int)); // screen tearing testing...
 		}
 		// else if (*ppu.ly == 154) // end of frame
 		// 	*ppu.ly = 0;
@@ -309,6 +309,7 @@ pixel_info get_bg_win_pixel_info(LCD_control* lcdc_flags, size_t i, int* has_win
 pixel_info get_object_pixel_info(size_t i, u8 object_size)
 {
 	pixel_info ret;
+	ret.tile_type = tile_object;
 	ret.color_code = palette_code_0;
 	ret.palette_index = pixel_index_0;
 
@@ -329,7 +330,7 @@ pixel_info get_object_pixel_info(size_t i, u8 object_size)
 			if (get_flag(ret.tile_attributes, 6))
 				y_pixel = max_height_index - y_pixel;
 
-			u8 tile_index = ppu.scanline_objects[j].tile_index;
+			int tile_index = ppu.scanline_objects[j].tile_index;
 			if (max_height_index == 15)
 			{
 				if (y_pixel < 8)
