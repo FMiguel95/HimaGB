@@ -380,11 +380,14 @@ void draw_scanline()
 
 		if (lcdc_flags.object_enable && object_pixel_info.palette_index != pixel_index_0) // if objects are enabled and pixel isn't transparent
 		{
-			// if bg is enabled and priority is set and color isn't 0 draw bg instead
-			if (lcdc_flags.bg_window_enable && get_flag(object_pixel_info.tile_attributes, 7) == 1 && bg_win_pixel_info.palette_index != pixel_index_0)
-				winner = bg_win_pixel_info;
-			else // draw object
+			if (bg_win_pixel_info.palette_index == pixel_index_0) // If the BG color index is 0, the OBJ will always have priority
 				winner = object_pixel_info;
+			else if (lcdc_flags.bg_window_enable == 0) // Otherwise, if LCDC bit 0 is clear, the OBJ will always have priority
+				winner = object_pixel_info;
+			else if ((get_flag(bg_win_pixel_info.tile_attributes, 7) == 0) && (get_flag(object_pixel_info.tile_attributes, 7) == 0)) // Otherwise, if both the BG Attributes and the OAM Attributes have bit 7 clear, the OBJ will have priority
+				winner = object_pixel_info;
+			else // Otherwise, BG will have priority
+				winner = bg_win_pixel_info;
 		}
 		else if (lcdc_flags.bg_window_enable || cgb_mode) // just draw background if it's enabled, or draw it always if in cgb mode
 			winner = bg_win_pixel_info;
