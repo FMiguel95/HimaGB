@@ -62,6 +62,16 @@ void cpu_tick()
 
 	if (cpu.instruction_cycles_remain == 0)
 	{
+		if (cpu.vram_dma_request)
+		{
+			cpu.vram_dma = 1;
+			cpu.vram_dma_request = 0;
+		}
+		if (cpu.vram_dma && cpu.vram_dma_mode == gdma)
+			return;
+		if (cpu.vram_dma && (cpu.vram_dma_mode == hdma && ppu.current_mode == h_blank))
+			return;
+
 		// cpu_print_status();
 		if (!cpu.prefix_instruction)
 		{
@@ -257,6 +267,14 @@ void STOP() // 2 2
 	case 1:
 		write8(DIV, 0); // reset DIV
 		u8 _ = read8(cpu.reg16_PC++);
+
+		// set speed
+		u8 speed_register = read8_absolute(SPD);
+		u8 new_speed_mode = get_flag(speed_register, 0);
+		set_flag(&speed_register, 7, new_speed_mode);
+		set_flag(&speed_register, 0, 0);
+		write8_absolute(SPD, speed_register);
+		cpu.double_speed_mode = new_speed_mode;
 		break;
 	}
 	cpu.instruction_cycles_remain--;

@@ -58,6 +58,36 @@ void write8(u16 address, u8 val)
 			apu.ch4_request_trigger = 1;
 		else if (address == DMA)
 			return oam_dma_transfer(val);
+		else if (address == HDMA5)
+		{
+			if (cpu.vram_dma && cpu.vram_dma_mode == hdma && get_flag(val, 7) == 0)
+			// if (cpu.vram_dma && cpu.vram_dma_mode == hdma)
+			// if (cpu.vram_dma)
+			{
+				printf("hdma cancel\n");
+				cpu.vram_dma = 0;
+				return;
+			}
+
+			printf("vram_dma_transfer | ");
+			cpu.vram_dma_request = 1;
+			
+			u16 source_high = read8_absolute(HDMA1);
+			u16 source_low = read8_absolute(HDMA2);
+			cpu.vram_dma_source = ((source_high << 8) | source_low) & 0b1111111111110000;
+			printf("src:%.2X | ", cpu.vram_dma_source);
+
+			u16 dst_high = read8_absolute(HDMA3);
+			u16 dst_low = read8_absolute(HDMA4);
+			cpu.vram_dma_dest = 0x8000 + (((dst_high << 8) | dst_low) & 0b0001111111110000);
+			printf("dst:%.2X | ", cpu.vram_dma_dest);
+
+			cpu.vram_dma_length = ((val & 0b01111111) + 1) * 0x10;
+			printf("len:% 4X | ", cpu.vram_dma_length);
+
+			cpu.vram_dma_mode = get_flag(val, 7);
+			printf("mode:%d\n", cpu.vram_dma_mode);
+		}
 		else if (address == BGPD)
 		{
 			int palette_index = memory.io_registers[0x68] & 0b111111;
@@ -190,6 +220,8 @@ u8 read8(u16 address)
 	{
 		if (address == STAT)
 			return memory.io_registers[address - 0xFF00] | 0b10000000;
+		else if (address == HDMA5)
+			return (cpu.vram_dma_length / 0x10 - 1) & ((!cpu.vram_dma) << 7);
 		else if (address == BGPD)
 			return memory.palettes_background[memory.io_registers[0x68] & 0b111111];
 		else if (address == OBPD)
@@ -258,6 +290,32 @@ void oam_dma_transfer(u8 location)
 	{
 		u8 val = read8_absolute(address_start + i);
 		memory.oam[i] = val;
+	}
+}
+
+void vram_dma_transfer()
+{
+	if (cpu.vram_dma_mode == gdma)
+	{
+		u8 val = read8_absolute(cpu.vram_dma_source++);
+		write8_absolute(cpu.vram_dma_dest++, val);
+		if (cpu.vram_dma_length-- == 0)
+			cpu.vram_dma = 0;
+	}
+	else // hdma
+	{
+		if (ppu.current_mode != h_blank)
+		{
+			cpu.hdma_byte_count = 0;
+			return;
+		}
+		if (cpu.halt_mode || cpu.hdma_byte_count > 15)
+			return;
+		u8 val = read8_absolute(cpu.vram_dma_source++);
+		write8_absolute(cpu.vram_dma_dest++, val);
+		cpu.hdma_byte_count++;
+		if (cpu.vram_dma_length-- == 0)
+			cpu.vram_dma = 0;
 	}
 }
 

@@ -205,8 +205,18 @@ void run_clock(int n_cycles)
 	for (size_t i = 0; i < n_cycles; i++)
 	{
 		timers_tick();
+		if (cpu.double_speed_mode)
+			timers_tick();
 
 		cpu_tick();
+		if (cpu.double_speed_mode)
+			cpu_tick();
+
+		if (cpu.vram_dma)
+		{
+			vram_dma_transfer();
+			vram_dma_transfer();
+		}
 		
 		ppu_tick();
 		ppu_tick();

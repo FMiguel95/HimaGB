@@ -5,6 +5,8 @@
 # include "cartridge.h"
 # include "timers.h"
 # include "apu.h"
+# include "cpu.h"
+# include "ppu.h"
 # include "joypad.h"
 
 #ifdef __cplusplus
@@ -108,6 +110,7 @@ u8 read8_absolute(u16 address);
 u16 read16(u16 address);
 
 void oam_dma_transfer(u8 val);
+void vram_dma_transfer();
 
 u8 get_flag(u8 byte, u8 bit);
 

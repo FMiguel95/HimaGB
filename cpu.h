@@ -10,6 +10,11 @@
 extern "C" {
 #endif
 
+typedef enum {
+	gdma = 0,
+	hdma =  1
+} vdma_mode;
+
 typedef struct {
 	u16 reg16_AF;
 	u8* reg8_A;
@@ -37,6 +42,16 @@ typedef struct {
 	u8 IME_set_request;
 
 	u8 halt_mode;
+
+	u8 double_speed_mode;
+
+	u8 vram_dma;
+	u8 vram_dma_request;
+	int vram_dma_source;
+	int vram_dma_dest;
+	int vram_dma_length;
+	vdma_mode vram_dma_mode;
+	int hdma_byte_count;
 
 	void (*instruction_to_execute)();
 	u8 loaded_opcode;
